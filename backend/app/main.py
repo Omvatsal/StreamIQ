@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.streaming import router as streaming_router
 from backend.app.api.sessions import router as sessions_router
+from backend.app.api import api_router
 from backend.app.config import get_settings
 from backend.app.logging_config import configure_logging
 
@@ -26,12 +27,20 @@ app.add_middleware(
 )
 app.include_router(streaming_router)
 app.include_router(sessions_router)
+app.include_router(api_router)
 
 processed_root = settings.processed_video_root
 if not processed_root.is_absolute():
     processed_root = Path(__file__).resolve().parents[2] / processed_root
 processed_root.mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=processed_root), name="media")
+
+frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if frontend_dist.is_dir():
+    app.mount("/ui", StaticFiles(directory=frontend_dist, html=True), name="ui")
+    assets_dist = frontend_dist / "assets"
+    if assets_dist.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dist), name="assets")
 
 
 @app.get("/")
@@ -45,8 +54,10 @@ async def root():
 
 @app.get("/health")
 async def health():
+    from backend.app.api.streaming import controller
     return {
-        "status": "healthy"
+        "status": "healthy",
+        "model_loaded": controller.readiness(),
     }
 
 

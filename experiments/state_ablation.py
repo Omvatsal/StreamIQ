@@ -30,7 +30,7 @@ def load_split(root: Path, split: str) -> list[NetworkTrace]:
 
 
 def make_envs(traces: list[NetworkTrace], state_representation: str = "full") -> list[ABREnvironment]:
-    return [ABREnvironment(trace, state_representation=state_representation) for trace in traces]
+    return [ABREnvironment(trace, state_representation=state_representation, include_stability_features=False, include_preferences=False) for trace in traces]
 
 
 def _average(metrics: list[EvaluationMetrics]) -> EvaluationMetrics:

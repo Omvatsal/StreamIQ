@@ -1,6 +1,7 @@
 """Gymnasium-compatible adaptive bitrate environment."""
 
 from typing import Literal, Optional
+from dataclasses import replace
 
 import numpy as np
 import gymnasium as gym
@@ -30,6 +31,10 @@ class ABREnvironment(gym.Env):
         include_previous_bitrate: bool = True,
         network_packet_loss_retries: bool = False,
         state_representation: Literal["full", "without_buffer", "buffer_change"] = "full",
+        include_stability_features: bool = True,
+        include_preferences: bool = True,
+        preference_weights: Optional[tuple[float, float]] = None,
+        use_safety_shield: bool = True,
     ):
         super().__init__()
         if throughput_history_length < 0:
@@ -42,19 +47,34 @@ class ABREnvironment(gym.Env):
         if state_representation not in {"full", "without_buffer", "buffer_change"}:
             raise ValueError(f"unsupported state representation: {state_representation}")
         self.state_representation = state_representation
-        self.reward_config = reward_config or RewardConfig()
+        self.base_reward_config = reward_config or RewardConfig()
+        self.reward_config = self.base_reward_config
+        legacy_state = state_representation != "full" or (throughput_history_length == 0 and not include_previous_bitrate)
+        self.include_stability_features = include_stability_features and throughput_history_length > 0 and not legacy_state
+        self.include_preferences = include_preferences and not legacy_state
+        self.preference_weights = preference_weights
+        self.use_safety_shield = use_safety_shield
         self.action_space = spaces.Discrete(5)
         state_size = 1 + throughput_history_length + int(include_previous_bitrate) + 2
+        if self.include_stability_features:
+            state_size += 2
+        if self.include_preferences:
+            state_size += 2
         low = np.zeros(state_size, dtype=np.float32)
         if state_representation == "buffer_change":
             low[0] = -buffer_capacity_seconds
+        if self.include_stability_features:
+            stability_index = 1 + throughput_history_length + int(include_previous_bitrate) + 2
+            low[stability_index + 1] = -np.finfo(np.float32).max
         self.observation_space = spaces.Box(
             low=low,
             high=np.array(
                 [buffer_capacity_seconds]
                 + [np.finfo(np.float32).max] * throughput_history_length
                 + ([max(self.video.bitrates_mbps)] if include_previous_bitrate else [])
-                + [np.finfo(np.float32).max, np.inf],
+                + [np.finfo(np.float32).max, np.inf]
+                + ([np.finfo(np.float32).max] * 2 if self.include_stability_features else [])
+                + ([1.0, 1.0] if self.include_preferences else []),
                 dtype=np.float32,
             ),
             dtype=np.float32,
@@ -71,6 +91,41 @@ class ABREnvironment(gym.Env):
         self._previous_buffer_occupancy = 0.0
         self._buffer_change = 0.0
         self._throughputs = [0.0] * throughput_history_length
+        self._switch_direction = 0
+
+    def _volatility(self) -> float:
+        values = np.asarray(self._throughputs, dtype=np.float32)
+        return float(values.std() / (values.mean() + 1e-6)) if len(values) else 0.0
+
+    def _trend(self) -> float:
+        if len(self._throughputs) < 3:
+            return 0.0
+        values = np.asarray(self._throughputs, dtype=np.float32)
+        return float((values[-1] - values[-3]) / (values.mean() + 1e-6))
+
+    def _preference_vector(self) -> list[float]:
+        wr, ws = self.preference_weights or (self.base_reward_config.rebuffer_penalty, self.base_reward_config.switch_penalty)
+        return [float(np.clip((wr - 2.0) / 8.0, 0.0, 1.0)), float(np.clip((ws - 0.2) / 1.8, 0.0, 1.0))]
+
+    def set_preference(self, rebuffer_weight: float, smoothness_weight: float) -> None:
+        if rebuffer_weight < 0 or smoothness_weight < 0:
+            raise ValueError("preference weights must be non-negative")
+        self.preference_weights = (float(rebuffer_weight), float(smoothness_weight))
+
+    def get_safe_action_mask(self, state: Optional[np.ndarray] = None) -> np.ndarray:
+        mask = np.ones(self.action_space.n, dtype=bool)
+        if not self.use_safety_shield:
+            return mask
+        values = np.asarray(self._throughputs if state is None else state[1:1 + self.history_length], dtype=np.float32)
+        values = values[values > 0]
+        estimate = max(float(values.mean() - 0.5 * values.std()) if len(values) else 0.1, 0.1)
+        buffer_seconds = self.buffer.occupancy_seconds if state is None else float(state[0])
+        for action, bitrate in enumerate(self.video.bitrates_mbps):
+            download_time = bitrate * self.video.segment_duration_seconds / (8.0 * estimate)
+            if action > 0 and download_time > 0.65 * buffer_seconds:
+                mask[action] = False
+        mask[0] = True
+        return mask
 
     def _observation(self) -> np.ndarray:
         return np.asarray(
@@ -92,6 +147,8 @@ class ABREnvironment(gym.Env):
                 ),
                 self._previous_download,
                 float(self.video.segment_count - self._segment_index),
+                *([self._volatility(), self._trend()] if self.include_stability_features else []),
+                *(self._preference_vector() if self.include_preferences else []),
             ],
             dtype=np.float32,
         )
@@ -110,6 +167,7 @@ class ABREnvironment(gym.Env):
         self._previous_buffer_occupancy = 0.0
         self._buffer_change = 0.0
         self._throughputs = [0.0] * self.history_length
+        self._switch_direction = 0
         return self._observation(), {"trace_id": self.trace.trace_id}
 
     def step(self, action: int):
@@ -131,13 +189,19 @@ class ABREnvironment(gym.Env):
             None if self._previous_quality is None
             else self.video.bitrates_mbps[self._previous_quality]
         )
+        active_config = self.reward_config
+        if self.preference_weights is not None:
+            active_config = replace(active_config, rebuffer_penalty=self.preference_weights[0], switch_penalty=self.preference_weights[1])
         reward = calculate_reward(
             quality,
             rebuffer,
             previous_bitrate,
             self.video.bitrates_mbps[quality],
-            self.reward_config,
+            active_config,
+            self._switch_direction,
         )
+        if previous_bitrate is not None:
+            self._switch_direction = -1 if self.video.bitrates_mbps[quality] < previous_bitrate else (1 if self.video.bitrates_mbps[quality] > previous_bitrate else 0)
         self._time = result.end_time_seconds
         self._previous_download = result.duration_seconds
         if self.history_length:

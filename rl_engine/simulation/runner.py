@@ -27,7 +27,7 @@ from .schemas import (
 )
 
 DEFAULT_CHECKPOINT_PATH = (
-    Path(__file__).resolve().parents[2] / "experiments" / "results" / "dqn" / "model_final.pt"
+    Path(__file__).resolve().parents[2] / "experiments" / "results" / "research_200ep_upgraded_margin65" / "training" / "11" / "full" / "model_selected.pt"
 )
 
 
@@ -47,6 +47,11 @@ class SimulationRunner:
     def get_agent(self, state_size: int = 9) -> DQNAgent:
         """Lazily load and return the DQN agent."""
         if self._agent is None:
+            if self.checkpoint_path.exists():
+                import torch
+                checkpoint = torch.load(self.checkpoint_path, map_location="cpu", weights_only=False)
+                first = next(iter(checkpoint["online"].values()))
+                state_size = int(first.shape[1]) if getattr(first, "ndim", 0) == 2 else state_size
             self._agent = DQNAgent(state_size=state_size, seed=42)
             if self.checkpoint_path.exists():
                 self._agent.load(self.checkpoint_path)
@@ -108,7 +113,14 @@ class SimulationRunner:
         states: Dict[str, np.ndarray] = {}
 
         for name in policy_names:
-            env = ABREnvironment(trace=trace, video=video)
+            upgraded = self._agent is not None and self._agent.state_size == 13
+            env = ABREnvironment(
+                trace=trace,
+                video=video,
+                include_stability_features=upgraded,
+                include_preferences=upgraded,
+                use_safety_shield=upgraded,
+            )
             state, _ = env.reset(seed=trace.seed)
             envs[name] = env
             states[name] = state

@@ -2,41 +2,365 @@
   "trace_id": "recovery_42",
   "profile": "recovery",
   "seed": 42,
-  "duration_seconds": 6,
-  "interval_seconds": 1,
+  "duration_seconds": 60.0,
+  "interval_seconds": 1.0,
   "conditions": [
     {
-      "timestamp_seconds": 0,
+      "timestamp_seconds": 0.0,
       "bandwidth_mbps": 10.0,
       "delay_ms": 5.0,
       "packet_loss_percent": 0.0
     },
     {
-      "timestamp_seconds": 1,
+      "timestamp_seconds": 1.0,
       "bandwidth_mbps": 10.0,
       "delay_ms": 5.0,
       "packet_loss_percent": 0.0
     },
     {
-      "timestamp_seconds": 2,
-      "bandwidth_mbps": 2.5333333333333337,
+      "timestamp_seconds": 2.0,
+      "bandwidth_mbps": 10.0,
       "delay_ms": 5.0,
       "packet_loss_percent": 0.0
     },
     {
-      "timestamp_seconds": 3,
-      "bandwidth_mbps": 5.200000000000001,
+      "timestamp_seconds": 3.0,
+      "bandwidth_mbps": 10.0,
       "delay_ms": 5.0,
       "packet_loss_percent": 0.0
     },
     {
-      "timestamp_seconds": 4,
-      "bandwidth_mbps": 7.866666666666667,
+      "timestamp_seconds": 4.0,
+      "bandwidth_mbps": 10.0,
       "delay_ms": 5.0,
       "packet_loss_percent": 0.0
     },
     {
-      "timestamp_seconds": 5,
+      "timestamp_seconds": 5.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 6.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 7.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 8.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 9.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 10.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 11.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 12.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 13.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 14.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 15.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 16.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 17.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 18.0,
+      "bandwidth_mbps": 2.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 19.0,
+      "bandwidth_mbps": 2.2666666666666666,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 20.0,
+      "bandwidth_mbps": 2.533333333333333,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 21.0,
+      "bandwidth_mbps": 2.8,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 22.0,
+      "bandwidth_mbps": 3.0666666666666664,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 23.0,
+      "bandwidth_mbps": 3.333333333333333,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 24.0,
+      "bandwidth_mbps": 3.6,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 25.0,
+      "bandwidth_mbps": 3.8666666666666667,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 26.0,
+      "bandwidth_mbps": 4.133333333333333,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 27.0,
+      "bandwidth_mbps": 4.4,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 28.0,
+      "bandwidth_mbps": 4.666666666666666,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 29.0,
+      "bandwidth_mbps": 4.933333333333334,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 30.0,
+      "bandwidth_mbps": 5.2,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 31.0,
+      "bandwidth_mbps": 5.466666666666667,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 32.0,
+      "bandwidth_mbps": 5.733333333333333,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 33.0,
+      "bandwidth_mbps": 6.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 34.0,
+      "bandwidth_mbps": 6.266666666666667,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 35.0,
+      "bandwidth_mbps": 6.533333333333333,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 36.0,
+      "bandwidth_mbps": 6.8,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 37.0,
+      "bandwidth_mbps": 7.066666666666666,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 38.0,
+      "bandwidth_mbps": 7.333333333333333,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 39.0,
+      "bandwidth_mbps": 7.6,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 40.0,
+      "bandwidth_mbps": 7.866666666666666,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 41.0,
+      "bandwidth_mbps": 8.133333333333333,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 42.0,
+      "bandwidth_mbps": 8.4,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 43.0,
+      "bandwidth_mbps": 8.666666666666668,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 44.0,
+      "bandwidth_mbps": 8.933333333333334,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 45.0,
+      "bandwidth_mbps": 9.2,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 46.0,
+      "bandwidth_mbps": 9.466666666666667,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 47.0,
+      "bandwidth_mbps": 9.733333333333334,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 48.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 49.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 50.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 51.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 52.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 53.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 54.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 55.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 56.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 57.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 58.0,
+      "bandwidth_mbps": 10.0,
+      "delay_ms": 5.0,
+      "packet_loss_percent": 0.0
+    },
+    {
+      "timestamp_seconds": 59.0,
       "bandwidth_mbps": 10.0,
       "delay_ms": 5.0,
       "packet_loss_percent": 0.0

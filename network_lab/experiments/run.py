@@ -16,7 +16,6 @@ from network_lab.telemetry.trace_writer import CsvTraceWriter
 from network_lab.traces.generator import PROFILE_NAMES, generate_trace
 from network_lab.traces.models import NetworkCondition, NetworkTrace, TraceConfig
 from network_lab.traces.mininet import MininetTrafficShaper
-from network_lab.traces.visualize import plot_trace
 
 ROOT = Path(__file__).resolve().parents[2]
 TRACE_DIR = ROOT / "experiments" / "network_traces"
@@ -82,6 +81,7 @@ def sampler_timestamp():
 
 
 def generate(profile: str, duration: float, interval: float, seed: Optional[int]) -> NetworkTrace:
+    from network_lab.traces.visualize import plot_trace
     config = TraceConfig(
         duration_seconds=duration,
         interval_seconds=interval,

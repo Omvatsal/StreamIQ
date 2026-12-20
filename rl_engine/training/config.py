@@ -20,3 +20,6 @@ class TrainingConfig:
     validation_every: int = 10
     validation_rebuffer_weight: float = 4.0
     validation_switch_weight: float = 0.5
+    preference_rebuffer_range: tuple[float, float] = (2.0, 10.0)
+    preference_smoothness_range: tuple[float, float] = (0.2, 2.0)
+    preference_anchor_probability: float = 0.25

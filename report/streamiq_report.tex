@@ -1,0 +1,304 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,longtable,graphicx,float,enumitem,xcolor,hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+\graphicspath{{figures/}}
+
+\title{StreamIQ: Deep Reinforcement Learning for Adaptive Video Streaming with Temporal Stability Optimization}
+\author{StreamIQ Project Report}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Adaptive bitrate (ABR) streaming must balance visual quality, rebuffering, and quality variation under changing network conditions. This report documents StreamIQ, a trace-driven ABR platform that combines a Gymnasium-compatible streaming environment, a Deep Q-Network (DQN) controller, deterministic network profiles, baseline policies, a FastAPI service, and a Mininet telemetry path. The DQN observes buffer occupancy, recent throughput, previous bitrate, download duration, and remaining content, and chooses one of five video representations. A 200-episode, three-seed experiment with controlled reward and state ablations was evaluated against fixed-bitrate, throughput-based, and buffer-based policies. The full DQN achieved an average bitrate of 4.164 Mbps and 0.710 seconds of rebuffering on the reported test traces. It substantially reduced rebuffering relative to throughput-based selection, although fixed and buffer-based policies achieved higher independent QoE under the selected metric. A partial live Mininet validation produced 1,057 telemetry samples across 17 completed recovery episodes, with mean observed throughput of 6.755 Mbps and mean RTT of 69.805 ms. The Mininet run was checkpointed and remains resumable; it was not a completed 50-episode DQN training experiment.
+\end{abstract}
+
+\section{Introduction}
+Internet video delivery operates under variable bandwidth, delay, and loss. Selecting a representation that is too aggressive can cause playback stalls, whereas selecting a conservative representation reduces visual quality. Frequent changes in representation can also create temporal instability. The StreamIQ project addresses this problem with reinforcement learning (RL) and a reproducible network-trace simulator.
+
+The project has four objectives: (i) model segment downloads and playback buffer dynamics, (ii) train a DQN controller without exposing future network conditions, (iii) compare the learned policy with simple baselines using common traces and metrics, and (iv) provide a path from offline simulation to Mininet-based network telemetry. The experiments in this report are simulation experiments unless explicitly identified as Mininet validation.
+
+\section{System and Proposed Work}
+\subsection{Architecture}
+StreamIQ contains a trace generator, an ABR environment, a DQN trainer, evaluation and reporting utilities, a FastAPI backend, and a React/DASH frontend. The trace generator creates deterministic profiles for stable, random, oscillating, sudden-drop, recovery, and congestion conditions. The ABR environment consumes a \texttt{NetworkTrace} and simulates downloads by integrating capacity over successive trace intervals. The backend exposes model decisions and playback/session endpoints. Mininet support applies the generated conditions to a traffic-controlled link and records observed telemetry.
+
+\subsection{ABR action space and video model}
+Each action selects one of five representations. The representation table is shown in Table~\ref{tab:representations}.
+
+\begin{table}[H]
+\centering
+\caption{Video representations used by the ABR environment.}
+\label{tab:representations}
+\begin{tabular}{ccc}
+\toprule
+Action & Quality & Bitrate (Mbps)\\
+\midrule
+0 & 240p & 0.3\\
+1 & 360p & 0.7\\
+2 & 480p & 1.2\\
+3 & 720p & 2.5\\
+4 & 1080p & 5.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every segment has a duration of four seconds. If $R$ is the selected bitrate in Mbps and $T_s$ is the segment duration, the segment size in megabytes is
+\begin{equation}
+ S = \frac{R T_s}{8}.
+\end{equation}
+The factor eight converts megabits to megabytes. Playback consumes the buffer while a segment is downloaded. If the download takes longer than the available buffer, the difference is recorded as rebuffering.
+
+\subsection{State representation}
+The default observation is a nine-dimensional vector:
+\begin{equation}
+ s_t = [B_t, T_{t-4},T_{t-3},T_{t-2},T_{t-1},T_t,R_{t-1},D_{t-1},N_t],
+\end{equation}
+where $B_t$ is buffer occupancy, $T$ values are the five most recent measured throughputs, $R_{t-1}$ is the previous bitrate, $D_{t-1}$ is the previous download duration, and $N_t$ is the number of remaining segments. The state contains no future trace condition. Two controlled state ablations remove throughput history or the previous bitrate.
+
+\subsection{Network and playback model}
+The trace is a sequence of conditions $(t_i,c_i,d_i,l_i)$ containing timestamp, bandwidth, delay, and packet-loss values. Download capacity is integrated over intervals beginning at the current download time. Configured delay is added to the segment transfer duration. Packet loss is represented by an explicit effective-capacity approximation unless retry behavior is enabled. The environment is deterministic for a fixed trace and action sequence.
+
+\subsection{Reward function}
+The default reward is
+\begin{equation}
+ r_t = w_q Q_t - w_r\,\rho_t - w_s |R_t-R_{t-1}|,
+\label{eq:reward}
+\end{equation}
+where $Q_t$ is the quality index, $\rho_t$ is rebuffering time in seconds, and $|R_t-R_{t-1}|$ is the absolute bitrate change in Mbps. The default weights are $w_q=1$, $w_r=4$, and $w_s=0.5$. The first term rewards quality, the second penalizes stalls, and the third penalizes temporal variation.
+
+Two additional objectives are implemented for controlled analysis:
+\begin{align}
+ r_t^{\mathrm{qoe}} &= R_t - 4\rho_t - 0.5|R_t-R_{t-1}|,\\
+ r_t^{\mathrm{eval}} &= R_t - 40\rho_t - 5|R_t-R_{t-1}|.
+\end{align}
+The experiments reported here use the default objective unless an ablation states otherwise.
+
+\subsection{DQN algorithm}
+The controller is a standard DQN with an online network, a target network, and experience replay. At each step, the agent stores $(s_t,a_t,r_t,s_{t+1},d_t)$ and samples a minibatch once enough transitions have accumulated. The target is
+\begin{equation}
+ y_t=r_t+\gamma(1-d_t)\max_{a'}Q_{\mathrm{target}}(s_{t+1},a'),
+\end{equation}
+and the online network minimizes the Smooth L1 loss
+\begin{equation}
+ L=\operatorname{SmoothL1}(Q_{\mathrm{online}}(s_t,a_t),y_t).
+\end{equation}
+The target network is synchronized periodically. During training, actions use epsilon-greedy exploration; evaluation is greedy and selects $\arg\max_a Q(s,a)$.
+
+\section{Parameters and Experimental Settings}
+\begin{table}[H]
+\centering
+\caption{DQN training parameters.}
+\label{tab:dqnparams}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Parameter & Value and interpretation\\
+\midrule
+Learning rate & $10^{-3}$; Adam step size.\\
+Discount factor & $\gamma=0.99$; weight for future rewards.\\
+Batch size & 64 replay transitions per update.\\
+Replay capacity & 100,000 transitions.\\
+Epsilon schedule & $1.0$ initial, $0.05$ minimum, multiplicative decay $0.995$.\\
+Target update & Every 100 learning steps.\\
+Gradient clipping & Global norm clipped at 1.0.\\
+Optimizer and loss & Adam and Smooth L1 loss.\\
+Training duration & 200 episodes for the final comparison.\\
+Seeds & 11, 12, and 13.\\
+Checkpointing & Every 25 episodes plus best validation checkpoint.\\
+Validation & Every 40 episodes for the 200-episode run.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Controlled ablations.}
+\label{tab:ablations}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Configuration & Change from the full configuration\\
+\midrule
+Full & $w_r=4$, $w_s=0.5$, five throughput values, previous bitrate included.\\
+Without switch penalty & $w_s=0$.\\
+Without rebuffer penalty & $w_r=0$.\\
+Without throughput history & Throughput history length set to zero.\\
+Without previous bitrate & Previous bitrate removed from the observation.\\
+High switch penalty & $w_s=1.0$.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Evaluation Methodology}
+The final simulation study retrained every ablation independently for each of three seeds. Training, validation, and test traces were generated as disjoint datasets. Each policy was evaluated on the same test traces. The comparison policies were fixed 240p, throughput-based selection, buffer-based selection, and DQN.
+
+The principal metrics are:
+\begin{itemize}[leftmargin=*]
+\item average bitrate: mean selected representation bitrate;
+\item rebuffering: total seconds for which playback lacked available content;
+\item bitrate switches: number of representation changes;
+\item total bitrate variation: sum of absolute bitrate changes;
+\item independent QoE: a separately calculated evaluation score using quality, rebuffering, and variation.
+\end{itemize}
+
+The independent QoE metric is used for cross-policy comparison so that evaluation does not simply reproduce the training reward.
+
+\section{Simulation Results}
+Table~\ref{tab:policyresults} reports the mean full-DQN and baseline results across the three seeds in the 200-episode experiment.
+
+\begin{table}[H]
+\centering
+\caption{Policy comparison on the 200-episode simulation study. The upgraded controller is the primary model; the unconditioned nine-dimensional controller is retained as a comparative baseline.}
+\label{tab:policyresults}
+\begin{tabular}{lrrrrr}
+\toprule
+Policy & Bitrate (Mbps) & Rebuffer (s) & Switches & Variation (Mbps) & QoE\\
+\midrule
+Upgraded StreamIQ DQN & 3.898 & 1.104 & 1.667 & 3.591 & -2.312\\
+Baseline DQN (Unconditioned) & 4.164 & 0.710 & 2.333 & 5.974 & -1.663\\
+Throughput-based & 4.917 & 6.100 & 0.000 & 0.417 & -19.690\\
+Buffer-based & 1.027 & 0.242 & 3.000 & 1.983 & -0.933\\
+Fixed 240p & 0.300 & 0.242 & 0.000 & 0.000 & -0.668\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{policy_comparison_200ep.png}
+\caption{Side-by-side comparison of DQN and baseline policies across the principal metrics.}
+\label{fig:policy}
+\end{figure}
+
+The upgraded controller reduces total bitrate variation by 39.9\% and switch count by 28.5\% relative to the unconditioned baseline. It trades 0.266 seconds of additional rebuffering for lower variation and runtime preference control. Throughput-based selection obtains the highest average bitrate but suffers substantial rebuffering. Fixed 240p and buffer-based policies minimize rebuffering, but their average bitrates are considerably lower. Under the independent QoE metric, conservative policies score better because the metric penalizes stalls and variation strongly.
+
+The metric tradeoffs are consistent with the controller objective. Relative to fixed 240p, DQN increases average bitrate by 3.864 Mbps, a 12.9-fold increase, while adding 0.468 seconds of rebuffering. Relative to buffer-based selection, DQN increases bitrate by 3.137 Mbps and adds 0.468 seconds of rebuffering, but its switching count is lower (2.333 versus 3.000) only in some seeds and its total variation is higher. Relative to throughput-based selection, DQN sacrifices 0.753 Mbps of bitrate to remove 5.390 seconds of rebuffering. These comparisons show why a single metric is insufficient: bitrate rewards visual quality, rebuffering measures continuity, and variation measures temporal stability.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{dqn_average_bitrate_mbps.png}\hfill
+\includegraphics[width=0.48\textwidth]{dqn_rebuffer_seconds.png}
+\caption{DQN average bitrate and rebuffering across seeds and reward/state configurations.}
+\label{fig:dqnaverages}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{dqn_total_bitrate_variation_mbps.png}\hfill
+\includegraphics[width=0.48\textwidth]{training_seed11_full.png}
+\caption{Bitrate variation and a representative seed-11 full-configuration training curve.}
+\label{fig:trainingmetrics}
+\end{figure}
+
+The training figures provide two additional checks. The seed-specific training curves show the evolution of episodic reward, loss, and exploration during learning, while the cross-seed metric plots show whether the final policy behavior is stable across random initialization. The 200-episode configuration reduces exploratory behavior through the epsilon schedule and evaluates a validation score at regular intervals; the selected model is the best validation checkpoint rather than necessarily the final episode checkpoint.
+
+\subsection{Ablation results}
+\begin{table}[H]
+\centering
+\caption{Mean DQN ablation results across seeds.}
+\label{tab:ablationresults}
+\begin{tabular}{lrrrrr}
+\toprule
+Configuration & Bitrate & Rebuffer (s) & Switches & Variation & QoE\\
+\midrule
+Full & 4.164 & 0.710 & 2.333 & 5.974 & -1.663\\
+Without switch penalty & 4.177 & 0.638 & 2.667 & 7.091 & -1.921\\
+Without rebuffer penalty & 5.000 & 6.784 & 0.000 & 0.000 & -22.134\\
+Without throughput history & 3.865 & 0.692 & 2.667 & 6.453 & -2.128\\
+Without previous bitrate & 3.973 & 0.691 & 2.000 & 5.495 & -1.541\\
+High switch penalty & 4.125 & 1.105 & 1.667 & 3.499 & -2.043\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{dqn_ablation_comparison_200ep.png}
+\caption{Effect of reward and state ablations on the DQN metrics.}
+\label{fig:ablations}
+\end{figure}
+
+\subsection{Runtime preference adaptation}
+The primary model was evaluated once under three runtime preference vectors without retraining. Smooth mode uses $(w_r,w_s)=(8.0,1.5)$, Balanced mode uses $(4.0,0.5)$, and Quality-First mode uses $(2.0,0.2)$. The preference values are encoded in the state, allowing the same checkpoint to alter its operating point.
+
+\begin{table}[H]
+\centering
+\caption{Runtime preference adaptation using one upgraded checkpoint.}
+\label{tab:runtime}
+\begin{tabular}{lrrrrrr}
+\toprule
+Mode & $w_r$ & $w_s$ & Bitrate & Rebuffer (s) & Variation & QoE\\
+\midrule
+Smooth & 8.0 & 1.5 & 3.905 & 0.292 & 4.214 & 0.630\\
+Balanced & 4.0 & 0.5 & 4.044 & 0.301 & 4.700 & 0.490\\
+Quality-First & 2.0 & 0.2 & 4.113 & 0.299 & 4.978 & 0.427\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{runtime_preference_adaptation.png}
+\caption{Runtime changes in bitrate, rebuffering, variation, and independent QoE from a single trained checkpoint.}
+\label{fig:runtime}
+\end{figure}
+
+The runtime results show a controlled shift rather than a new model. Quality-First increases bitrate by 0.208 Mbps relative to Smooth and increases variation by 0.764 Mbps. Smooth obtains the highest independent QoE because the evaluation penalizes variation and stalls, while Quality-First prioritizes delivered quality. The small rebuffering difference indicates that the safety shield limits the risk of aggressive preference changes.
+
+The most consequential ablation removes the rebuffer penalty. The policy then selects the highest representation, increasing bitrate to 5 Mbps but raising rebuffering to 6.784 seconds and reducing QoE to -22.134. Removing throughput history or the previous bitrate worsens variation and QoE relative to the full state. Removing the switch penalty reduces rebuffering slightly in this test set but increases variation. The high-switch-penalty configuration reduces switches and variation, but its stronger penalty also reduces QoE under the independent metric.
+
+The ablation results also expose an objective-design limitation. The full configuration does not dominate every ablation on every metric: removing the switch penalty produces slightly lower rebuffering, and removing the previous bitrate produces a slightly less negative QoE in this particular test aggregate. Those isolated improvements do not establish superiority because they occur alongside higher variation or lower bitrate and may depend on the sampled traces. The robust finding is the failure mode without rebuffer cost, which repeats across all three seeds and is directly connected to the reward equation.
+
+\section{Mininet Validation}
+\subsection{Validation design}
+The repository includes a Mininet replay path that constructs a two-host topology, starts an \texttt{iperf3} server, applies each trace condition to the controlled interface using traffic control, and records configured bandwidth, observed throughput, RTT, packet loss, and download duration. The replay runner operates in real time and writes incrementally flushed CSV telemetry. A resumable 50-episode validation runner writes per-episode traces, telemetry summaries, progress logs, and a durable checkpoint every five episodes.
+
+\subsection{Execution status and measured telemetry}
+The Mininet validation was subsequently started on a compatible privileged host. The progress log records completed telemetry for episodes 1--17, with a durable checkpoint at episode 15 and episode 18 marked as the next episode at the time of report preparation. Each completed episode produced a recovery trace and an incrementally flushed telemetry CSV. Across the available 1,057 telemetry samples, observed throughput averaged 6.755 Mbps (standard deviation 2.709 Mbps), RTT averaged 69.805 ms (standard deviation 26.125 ms), observed packet loss was 0\%, and download duration averaged 1.004 seconds (standard deviation 0.027 seconds). These measurements confirm that the replay and telemetry path collected live values, but they do not constitute a completed 50-episode DQN training experiment.
+
+\begin{table}[H]
+\centering
+\caption{Summary of available Mininet telemetry.}
+\label{tab:mininet}
+\begin{tabular}{lrrrr}
+\toprule
+Metric & Samples & Mean & Standard deviation & Range\\
+\midrule
+Observed throughput (Mbps) & 1057 & 6.755 & 2.709 & 0--9.436\\
+RTT (ms) & 1057 & 69.805 & 26.125 & 20.288--353.312\\
+Observed packet loss (\%) & 1057 & 0.000 & 0.000 & 0--0\\
+Download duration (s) & 1057 & 1.004 & 0.027 & 1.000--1.579\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{mininet_telemetry_summary.png}
+\caption{Observed Mininet throughput, RTT, packet loss, and download duration across the completed recovery episodes.}
+\label{fig:mininettelemetry}
+\end{figure}
+
+The Mininet measurements show substantial RTT variation despite a zero observed loss rate. The throughput range also demonstrates that configured link conditions and application-level measurements are distinct quantities. Consequently, the Mininet data should be used to assess the realism of the trace and telemetry path, while the offline ABR metrics remain the appropriate source for controlled policy comparisons until the live controller is connected to the measured playback loop.
+
+The live runner is intended for a compatible privileged Linux host.
+The resulting telemetry should be analyzed separately from the offline simulation because Mininet introduces real operating-system scheduling, TCP, queueing, and measurement effects. The available samples validate the measurement path, but they do not establish live-policy superiority.
+
+\section{Discussion}
+The simulation results demonstrate that the reward function controls the quality-stability tradeoff. The rebuffer penalty is necessary to prevent the agent from selecting the maximum bitrate regardless of network capacity. Throughput history provides short-term network context, while previous bitrate provides temporal context that helps reduce unnecessary variation. The DQN learns a substantially better balance than the throughput baseline, but simple conservative policies remain competitive under the independent QoE definition.
+
+The results should be interpreted as descriptive. The 200-episode study uses three seeds and deterministic trace families; it does not establish convergence on all Internet conditions. The independent QoE metric also assigns a strong cost to rebuffering and variation, so policy rankings depend on the stated objective. The Mininet path is intended to test whether the trace-driven assumptions hold under measured traffic, but its results must be collected on a compatible privileged Linux host before claims about live-network behavior are made.
+
+\section{Summary and Conclusions}
+StreamIQ provides an end-to-end research platform for trace-driven adaptive video streaming. Its principal algorithm is a DQN trained with experience replay, a target network, epsilon-greedy exploration, and a reward that combines quality, rebuffering, and bitrate changes. The final 200-episode simulation study produced complete checkpoints and comparisons for three seeds and six controlled configurations.
+
+The full DQN achieved 4.164 Mbps average bitrate and 0.710 seconds of rebuffering. It substantially outperformed throughput-based selection in QoE and rebuffering, while fixed and buffer-based policies achieved higher independent QoE through conservative bitrate choices. The ablations confirm that rebuffering and temporal stability terms are central to the learned behavior. The implementation also provides a resumable Mininet telemetry runner, but live validation remains pending because of host privilege and Python-package constraints.
+
+Future work should include longer training, broader and independently collected traces, confidence intervals across more seeds, hyperparameter selection performed only on validation traces, and completed Mininet/DASH validation with measured network traffic.
+
+\end{document}

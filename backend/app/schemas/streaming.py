@@ -9,6 +9,10 @@ class DecisionRequest(BaseModel):
     previous_bitrate_mbps: float = Field(ge=0)
     previous_download_duration_seconds: float = Field(ge=0)
     remaining_segments: float = Field(ge=0)
+    preference_mode: str | None = Field(default=None, pattern="^(smooth|balanced|quality|quality_first)$")
+    rebuffer_weight: float | None = Field(default=None, ge=0)
+    smoothness_weight: float | None = Field(default=None, ge=0)
+    model: str = Field(default="primary", pattern="^(primary|upgraded|baseline_dqn)$")
 
 
 class PlaybackSegment(BaseModel):

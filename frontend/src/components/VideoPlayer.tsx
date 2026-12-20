@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import dashjs from "dashjs";
+import * as dashjs from "dashjs";
 import { requestDecision, type DecisionState } from "../services/streaming";
 
 export type PlaybackMetrics = {
@@ -35,7 +35,7 @@ export function VideoPlayer({ manifestUrl, mode, manualAction, onMetrics }: Prop
     const player = dashjs.MediaPlayer().create();
     playerRef.current = player;
     player.initialize(videoRef.current, manifestUrl, false);
-    player.on(dashjs.MediaPlayer.events.ERROR, (event) => {
+    player.on(dashjs.MediaPlayer.events.ERROR, (event: { error?: { message?: string } }) => {
       setError(event.error?.message || "Playback error");
     });
     player.updateSettings({
@@ -65,7 +65,7 @@ export function VideoPlayer({ manifestUrl, mode, manualAction, onMetrics }: Prop
         }
       }
       if (mode !== "dashjs") {
-        player.setQualityFor("video", action);
+        (player as dashjs.MediaPlayerClass & { setQualityFor?: (type: string, quality: number) => void }).setQualityFor?.("video", action);
       }
       previousBitrateRef.current = BITRATES[action];
       remainingRef.current = Math.max(0, remainingRef.current - 1);

@@ -23,6 +23,7 @@ streaming = StreamingService(settings.processed_video_root)
 controller = DQNController(
     settings.dqn_checkpoint
 )
+baseline_controller = DQNController(settings.baseline_dqn_checkpoint)
 
 
 @router.get("/videos")
@@ -40,13 +41,17 @@ async def manifest(video_id: str):
 
 @router.post("/abr/decision")
 async def abr_decision(request: DecisionRequest):
-    return controller.decide(
+    selected_controller = baseline_controller if request.model == "baseline_dqn" else controller
+    return selected_controller.decide(
         ControllerDecisionRequest(
             buffer_seconds=request.buffer_seconds,
             throughput_history_mbps=tuple(request.throughput_history_mbps),
             previous_bitrate_mbps=request.previous_bitrate_mbps,
             previous_download_duration_seconds=request.previous_download_duration_seconds,
             remaining_segments=request.remaining_segments,
+            preference_mode=request.preference_mode,
+            rebuffer_weight=request.rebuffer_weight,
+            smoothness_weight=request.smoothness_weight,
         )
     )
 

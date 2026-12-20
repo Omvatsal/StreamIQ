@@ -16,13 +16,18 @@ class RLInferenceService:
     def __init__(self, checkpoint_path: Optional[Path] = None) -> None:
         self.checkpoint_path = checkpoint_path or settings.model_checkpoint
         self.video = VideoModel()
-        self.state_size = 9
+        self.state_size = 13
         self.action_size = 5
         self.agent: Optional[DQNAgent] = None
         self._load_agent()
 
     def _load_agent(self) -> None:
-        self.agent = DQNAgent(state_size=self.state_size, action_size=self.action_size, seed=42)
+        if self.checkpoint_path.exists():
+            import torch
+            checkpoint = torch.load(self.checkpoint_path, map_location="cpu", weights_only=False)
+            first = next(iter(checkpoint["online"].values()))
+            self.state_size = int(first.shape[1]) if getattr(first, "ndim", 0) == 2 else self.state_size
+        self.agent = DQNAgent(state_size=self.state_size, action_size=self.action_size, seed=42, epsilon_start=0.0, epsilon_end=0.0)
         if self.checkpoint_path.exists():
             self.agent.load(self.checkpoint_path)
 
@@ -44,14 +49,23 @@ class RLInferenceService:
 
         prev_bitrate = previous_bitrate_mbps if previous_bitrate_mbps is not None else 0.0
 
-        observation = np.asarray(
-            [
+        observation_values = [
                 float(buffer_occupancy_seconds),
                 *history,
                 float(prev_bitrate),
                 float(previous_download_duration_seconds),
                 float(remaining_segments),
-            ],
+        ]
+        if self.state_size == 13:
+            history_array = np.asarray(history, dtype=np.float32)
+            observation_values.extend([
+                float(history_array.std() / (history_array.mean() + 1e-6)),
+                float((history_array[-1] - history_array[-3]) / (history_array.mean() + 1e-6)),
+                0.25,
+                0.1667,
+            ])
+        observation = np.asarray(
+            observation_values,
             dtype=np.float32,
         )
 

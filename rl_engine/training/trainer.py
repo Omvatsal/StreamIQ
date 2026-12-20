@@ -47,11 +47,21 @@ class DQNTrainer:
         for episode in range(self.config.episodes):
             envs = environments() if callable(environments) else environments
             env = envs[int(rng.integers(len(envs)))]
+            if hasattr(env, "set_preference"):
+                if rng.random() < self.config.preference_anchor_probability:
+                    anchors = ((8.0, 1.5), (4.0, 0.5), (2.0, 0.2))
+                    env.set_preference(*anchors[int(rng.integers(len(anchors)))])
+                else:
+                    env.set_preference(
+                        rng.uniform(*self.config.preference_rebuffer_range),
+                        rng.uniform(*self.config.preference_smoothness_range),
+                    )
             state, _ = env.reset(seed=self.config.seed + episode)
             done = False
             reward_total, losses = 0.0, []
             while not done:
-                action = self.agent.select_action(state)
+                mask = env.get_safe_action_mask(state) if self.agent.use_safety_shield and hasattr(env, "get_safe_action_mask") else None
+                action = self.agent.select_action(state, safe_action_mask=mask)
                 next_state, reward, terminated, truncated, _ = env.step(action)
                 self.agent.remember(state, action, reward, next_state, terminated or truncated)
                 loss = self.agent.learn()

@@ -18,7 +18,7 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
         "*",
     ]
-    model_checkpoint: Path = PROJECT_ROOT / "experiments" / "results" / "dqn" / "model_final.pt"
+    model_checkpoint: Path = PROJECT_ROOT / "experiments" / "results" / "research_200ep_upgraded_margin65" / "training" / "11" / "full" / "model_selected.pt"
     video_assets_dir: Path = PROJECT_ROOT / "backend" / "assets" / "dash"
 
     model_config = SettingsConfigDict(env_prefix="STREAMIQ_")

@@ -20,7 +20,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     processed_video_root: Path = Path("video_assets/processed")
     experiment_root: Path = Path("experiments/results/streaming")
-    dqn_checkpoint: Path = Path("experiments/results/dqn_sample/model_final.pt")
+    dqn_checkpoint: Path = Path("experiments/results/research_200ep_upgraded_margin65/training/11/full/model_selected.pt")
+    baseline_dqn_checkpoint: Path = Path("experiments/results/research_200ep/training/11/full/model_selected.pt")
     log_level: str = "INFO"
 
     @property
